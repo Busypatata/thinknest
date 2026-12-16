@@ -1,42 +1,34 @@
 # ThinkNest
 
-Collaborative idea development with an immutable version history. React + TypeScript frontend, Node/Express API, PostgreSQL with Prisma, Socket.IO for live updates.
+A place to turn rough ideas into proper proposals with other people. Every published version of an idea is saved permanently, so you can always see how it changed and who shaped it.
 
-## Quick start
+Built with React, Node/Express, PostgreSQL (Prisma) and Socket.IO.
 
-Requirements: Node 20+, PostgreSQL 14+.
+## Running it locally
 
-```bash
+You need Node 20+ and PostgreSQL.
+
+1. Create an empty PostgreSQL database called `thinknest`.
+2. Copy `.env.example` to `server/.env` and fill in your `DATABASE_URL` and two JWT secrets.
+3. Then run:
+
+```
 npm install
-cp .env.example server/.env        # then edit DATABASE_URL and the two JWT secrets
-createdb thinknest                 # or create the database your DATABASE_URL points to
 npm run build -w shared
+npx prisma generate --schema server/prisma/schema.prisma
 npm run db:migrate
-npm run db:seed                    # optional demo data
-npm run dev                        # API on :5000, app on :5173
+npm run dev
 ```
 
-Demo logins after seeding (password `Demo!Pass123`): `meera`, `kabir`, `tara`.
+The app opens at http://localhost:5173 and the API runs on port 5000. Use `localhost`, not `127.0.0.1`, so cookies work.
 
-Generate secrets with `node -e "console.log(require('crypto').randomBytes(48).toString('hex'))"`.
+## Settings
 
-## Configuration
+All server settings live in `server/.env` (see `.env.example`). Email and Cloudinary are optional. Without email settings, emails are printed in the server terminal. Without Cloudinary, uploads are saved to `server/uploads`.
 
-| Where | Variable | Notes |
-|---|---|---|
-| server/.env | `DATABASE_URL`, `JWT_ACCESS_SECRET`, `JWT_REFRESH_SECRET`, `CLIENT_URL` | Required. `CLIENT_URL` is the exact frontend origin (CORS and cookies). |
-| server/.env | `SMTP_*` | Optional. Without it, emails (reset, verification, invites) are printed to the server console. |
-| server/.env | `CLOUDINARY_*` | Optional. Without it, uploads are stored in `server/uploads`. |
-| client/.env | `VITE_API_URL` | Defaults to `http://localhost:5000/api/v1`. |
+## Useful commands
 
-See `.env.example` for the full list.
-
-## Scripts
-
-`npm run dev` · `npm run build` · `npm start` · `npm run typecheck` · `npm run lint` · `npm test` (API tests, needs `TEST_DATABASE_URL`) · `npm run test:e2e` (needs the dev stack running and seeded; set `E2E_CHROMIUM` to use a specific Chromium).
-
-## Notes
-
-- Versions are immutable: a database trigger rejects updates to `idea_versions`.
-- Terms and Privacy pages are starter text and need legal review before launch.
-- In production, serve the client build (`client/dist`) over HTTPS and set `NODE_ENV=production` so the refresh cookie is `Secure`.
+- `npm run dev` starts the app
+- `npm run build` builds everything for production
+- `npm run lint` and `npm run typecheck` check the code
+- `npm test` runs the API tests (needs `TEST_DATABASE_URL`)
