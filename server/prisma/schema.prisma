@@ -1,0 +1,390 @@
+// engineType "client" + the pg driver adapter: no native Prisma engine binaries are required.
+generator client {
+  provider   = "prisma-client-js"
+  engineType = "client"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Visibility {
+  PUBLIC
+  PRIVATE
+}
+enum IdeaStatus {
+  ACTIVE
+  FINALIZED
+  ARCHIVED
+}
+enum Stage {
+  CONCEPT
+  FEEDBACK
+  REFINING
+  FINAL
+}
+enum MemberRole {
+  OWNER
+  MODERATOR
+  COLLABORATOR
+}
+enum SuggestionStatus {
+  PENDING
+  UNDER_REVIEW
+  ACCEPTED
+  REJECTED
+  IMPLEMENTED
+}
+enum SuggestionCategory {
+  NEW_FEATURE
+  IMPROVEMENT
+  TECHNICAL
+  DESIGN
+  OTHER
+}
+enum FeatureStatus {
+  PROPOSED
+  UNDER_REVIEW
+  APPROVED
+  REJECTED
+  IMPLEMENTED
+}
+enum Priority {
+  LOW
+  MEDIUM
+  HIGH
+}
+enum ReportStatus {
+  OPEN
+  RESOLVED
+  DISMISSED
+}
+enum TokenType {
+  PASSWORD_RESET
+  EMAIL_CHANGE
+}
+
+model User {
+  id                 String    @id @default(uuid()) @db.Uuid
+  fullName           String
+  username           String    @unique
+  email              String    @unique
+  passwordHash       String
+  bio                String    @default("")
+  avatarUrl          String?
+  skills             String[]  @default([])
+  interests          String[]  @default([])
+  emailVerified      Boolean   @default(false)
+  emailNotifications Boolean   @default(true)
+  mutedTypes         String[]  @default([])
+  publicProfile      Boolean   @default(true)
+  showActivity       Boolean   @default(true)
+  deletedAt          DateTime?
+  createdAt          DateTime  @default(now())
+  updatedAt          DateTime  @updatedAt
+
+  sessions      RefreshSession[]
+  tokens        PasswordResetToken[]
+  ideas         Idea[]
+  memberships   IdeaMember[]
+  invitations   Invitation[]         @relation("invitee")
+  invitesSent   Invitation[]         @relation("inviter")
+  suggestions   Suggestion[]
+  comments      Comment[]
+  features      Feature[]
+  votes         FeatureVote[]
+  versions      IdeaVersion[]
+  bookmarks     Bookmark[]
+  notifications Notification[]       @relation("recipient")
+  actedOn       Notification[]       @relation("actor")
+  activities    Activity[]
+  reports       Report[]
+  attachments   Attachment[]
+
+  @@map("users")
+}
+
+model RefreshSession {
+  id        String    @id @default(uuid()) @db.Uuid
+  userId    String    @db.Uuid
+  familyId  String    @db.Uuid
+  tokenHash String    @unique
+  remember  Boolean   @default(false)
+  expiresAt DateTime
+  rotatedAt DateTime?
+  revokedAt DateTime?
+  createdAt DateTime  @default(now())
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([familyId])
+  @@map("refresh_sessions")
+}
+
+model PasswordResetToken {
+  id        String    @id @default(uuid()) @db.Uuid
+  userId    String    @db.Uuid
+  type      TokenType @default(PASSWORD_RESET)
+  newEmail  String?
+  tokenHash String    @unique
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("password_reset_tokens")
+}
+
+model Idea {
+  id               String     @id @default(uuid()) @db.Uuid
+  ownerId          String     @db.Uuid
+  title            String
+  shortDescription String
+  problemStatement String
+  proposedSolution String
+  targetAudience   String
+  objectives       String     @default("")
+  category         String
+  visibility       Visibility @default(PUBLIC)
+  status           IdeaStatus @default(ACTIVE)
+  stage            Stage      @default(CONCEPT)
+  currentVersion   String     @default("0.1")
+  createdAt        DateTime   @default(now())
+  updatedAt        DateTime   @default(now())
+
+  owner         User           @relation(fields: [ownerId], references: [id], onDelete: Restrict)
+  members       IdeaMember[]
+  invitations   Invitation[]
+  suggestions   Suggestion[]
+  comments      Comment[]
+  features      Feature[]
+  versions      IdeaVersion[]
+  bookmarks     Bookmark[]
+  notifications Notification[]
+  activities    Activity[]
+  tags          IdeaTag[]
+  reports       Report[]
+  attachments   Attachment[]
+
+  @@index([ownerId])
+  @@index([visibility, status, createdAt])
+  @@index([category])
+  @@index([updatedAt])
+  @@map("ideas")
+}
+
+model IdeaMember {
+  id       String     @id @default(uuid()) @db.Uuid
+  ideaId   String     @db.Uuid
+  userId   String     @db.Uuid
+  role     MemberRole @default(COLLABORATOR)
+  joinedAt DateTime   @default(now())
+  idea     Idea       @relation(fields: [ideaId], references: [id], onDelete: Cascade)
+  user     User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([ideaId, userId])
+  @@index([userId])
+  @@map("idea_members")
+}
+
+model Invitation {
+  id         String    @id @default(uuid()) @db.Uuid
+  ideaId     String    @db.Uuid
+  inviteeId  String    @db.Uuid
+  inviterId  String    @db.Uuid
+  tokenHash  String    @unique
+  expiresAt  DateTime
+  acceptedAt DateTime?
+  createdAt  DateTime  @default(now())
+  idea       Idea      @relation(fields: [ideaId], references: [id], onDelete: Cascade)
+  invitee    User      @relation("invitee", fields: [inviteeId], references: [id], onDelete: Cascade)
+  inviter    User      @relation("inviter", fields: [inviterId], references: [id], onDelete: Cascade)
+
+  @@unique([ideaId, inviteeId])
+  @@map("invitations")
+}
+
+model Suggestion {
+  id          String             @id @default(uuid()) @db.Uuid
+  ideaId      String             @db.Uuid
+  authorId    String             @db.Uuid
+  title       String
+  description String
+  category    SuggestionCategory
+  status      SuggestionStatus   @default(PENDING)
+  createdAt   DateTime           @default(now())
+  updatedAt   DateTime           @updatedAt
+  idea        Idea               @relation(fields: [ideaId], references: [id], onDelete: Cascade)
+  author      User               @relation(fields: [authorId], references: [id], onDelete: Restrict)
+
+  @@index([ideaId, createdAt])
+  @@index([authorId])
+  @@map("suggestions")
+}
+
+model Comment {
+  id        String    @id @default(uuid()) @db.Uuid
+  ideaId    String    @db.Uuid
+  authorId  String    @db.Uuid
+  parentId  String?   @db.Uuid
+  content   String
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+  deletedAt DateTime?
+  idea      Idea      @relation(fields: [ideaId], references: [id], onDelete: Cascade)
+  author    User      @relation(fields: [authorId], references: [id], onDelete: Restrict)
+  parent    Comment?  @relation("replies", fields: [parentId], references: [id], onDelete: Cascade)
+  replies   Comment[] @relation("replies")
+
+  @@index([ideaId, parentId, createdAt])
+  @@map("comments")
+}
+
+model Feature {
+  id          String        @id @default(uuid()) @db.Uuid
+  ideaId      String        @db.Uuid
+  proposedBy  String        @db.Uuid
+  title       String
+  description String
+  priority    Priority?
+  status      FeatureStatus @default(PROPOSED)
+  createdAt   DateTime      @default(now())
+  updatedAt   DateTime      @updatedAt
+  idea        Idea          @relation(fields: [ideaId], references: [id], onDelete: Cascade)
+  proposer    User          @relation(fields: [proposedBy], references: [id], onDelete: Restrict)
+  votes       FeatureVote[]
+
+  @@index([ideaId])
+  @@map("features")
+}
+
+model FeatureVote {
+  id        String   @id @default(uuid()) @db.Uuid
+  featureId String   @db.Uuid
+  userId    String   @db.Uuid
+  createdAt DateTime @default(now())
+  feature   Feature  @relation(fields: [featureId], references: [id], onDelete: Cascade)
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([featureId, userId])
+  @@index([userId])
+  @@map("feature_votes")
+}
+
+model IdeaVersion {
+  id            String   @id @default(uuid()) @db.Uuid
+  ideaId        String   @db.Uuid
+  authorId      String   @db.Uuid
+  versionNumber String
+  title         String
+  changeSummary String
+  notes         String   @default("")
+  isFinal       Boolean  @default(false)
+  snapshot      Json
+  createdAt     DateTime @default(now())
+  idea          Idea     @relation(fields: [ideaId], references: [id], onDelete: Cascade)
+  author        User     @relation(fields: [authorId], references: [id], onDelete: Restrict)
+
+  @@unique([ideaId, versionNumber])
+  @@map("idea_versions")
+}
+
+model Bookmark {
+  id        String   @id @default(uuid()) @db.Uuid
+  userId    String   @db.Uuid
+  ideaId    String   @db.Uuid
+  createdAt DateTime @default(now())
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  idea      Idea     @relation(fields: [ideaId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, ideaId])
+  @@map("bookmarks")
+}
+
+model Notification {
+  id          String   @id @default(uuid()) @db.Uuid
+  recipientId String   @db.Uuid
+  actorId     String?  @db.Uuid
+  ideaId      String?  @db.Uuid
+  type        String
+  message     String
+  targetType  String
+  targetId    String
+  isRead      Boolean  @default(false)
+  createdAt   DateTime @default(now())
+  recipient   User     @relation("recipient", fields: [recipientId], references: [id], onDelete: Cascade)
+  actor       User?    @relation("actor", fields: [actorId], references: [id], onDelete: SetNull)
+  idea        Idea?    @relation(fields: [ideaId], references: [id], onDelete: Cascade)
+
+  @@index([recipientId, isRead, createdAt])
+  @@map("notifications")
+}
+
+model Activity {
+  id           String   @id @default(uuid()) @db.Uuid
+  ideaId       String   @db.Uuid
+  actorId      String   @db.Uuid
+  activityType String
+  metadata     Json     @default("{}")
+  createdAt    DateTime @default(now())
+  idea         Idea     @relation(fields: [ideaId], references: [id], onDelete: Cascade)
+  actor        User     @relation(fields: [actorId], references: [id], onDelete: Restrict)
+
+  @@index([ideaId, createdAt])
+  @@map("activities")
+}
+
+model Tag {
+  id    String    @id @default(uuid()) @db.Uuid
+  name  String    @unique
+  ideas IdeaTag[]
+
+  @@map("tags")
+}
+
+model IdeaTag {
+  ideaId String @db.Uuid
+  tagId  String @db.Uuid
+  idea   Idea   @relation(fields: [ideaId], references: [id], onDelete: Cascade)
+  tag    Tag    @relation(fields: [tagId], references: [id], onDelete: Cascade)
+
+  @@id([ideaId, tagId])
+  @@index([tagId])
+  @@map("idea_tags")
+}
+
+model Report {
+  id         String       @id @default(uuid()) @db.Uuid
+  ideaId     String       @db.Uuid
+  reporterId String       @db.Uuid
+  targetType String
+  targetId   String       @db.Uuid
+  reason     String
+  status     ReportStatus @default(OPEN)
+  createdAt  DateTime     @default(now())
+  idea       Idea         @relation(fields: [ideaId], references: [id], onDelete: Cascade)
+  reporter   User         @relation(fields: [reporterId], references: [id], onDelete: Cascade)
+
+  @@unique([reporterId, targetType, targetId])
+  @@index([ideaId, status])
+  @@map("reports")
+}
+
+model Attachment {
+  id         String   @id @default(uuid()) @db.Uuid
+  ideaId     String   @db.Uuid
+  uploaderId String   @db.Uuid
+  fileName   String
+  mimeType   String
+  size       Int
+  url        String
+  storageKey String
+  createdAt  DateTime @default(now())
+  idea       Idea     @relation(fields: [ideaId], references: [id], onDelete: Cascade)
+  uploader   User     @relation(fields: [uploaderId], references: [id], onDelete: Restrict)
+
+  @@index([ideaId])
+  @@map("attachments")
+}

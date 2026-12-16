@@ -1,0 +1,33 @@
+@import '@fontsource/inter/400.css';
+@import '@fontsource/inter/500.css';
+@import '@fontsource/inter/600.css';
+@import '@fontsource/manrope/700.css';
+@import '@fontsource/manrope/800.css';
+@import '@fontsource/caveat/600.css';
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  body { @apply bg-white font-sans text-ink antialiased; overflow-wrap: break-word; }
+  h1, h2, h3 { @apply font-display font-bold; }
+  :focus-visible { @apply outline-none ring-2 ring-accent ring-offset-2; }
+}
+@layer components {
+  .card { @apply rounded-2xl border border-line bg-white shadow-soft; }
+  .btn { @apply inline-flex h-10 items-center justify-center gap-2 whitespace-nowrap rounded-xl px-4 text-sm font-semibold transition disabled:cursor-not-allowed disabled:opacity-55; }
+  .btn-primary { @apply bg-accent text-white hover:bg-accent-dark; }
+  .btn-secondary { @apply bg-accent-light text-accent-dark hover:bg-[#ddd8ff]; }
+  .btn-outline { @apply border border-line bg-white text-ink hover:border-accent hover:text-accent; }
+  .btn-danger { @apply bg-danger text-white hover:bg-[#b53535]; }
+  .btn-sm { @apply h-8 rounded-lg px-3 text-xs; }
+  .input { @apply w-full rounded-xl border border-line bg-white px-3.5 py-2.5 text-sm placeholder:text-[#9aa3b2] focus:border-accent focus:outline-none focus:ring-4 focus:ring-accent-light; }
+  .chip { @apply inline-flex items-center rounded-full px-2.5 py-1 text-xs font-medium; }
+  .link { @apply font-medium text-accent hover:underline; }
+  .icon-btn { @apply inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-muted transition hover:bg-accent-faint hover:text-accent; }
+  .marker { background: linear-gradient(transparent 56%, #dcd6ff 56%, #dcd6ff 92%, transparent 92%); }
+}
+@layer utilities {
+  .no-scrollbar { scrollbar-width: none; }
+  .no-scrollbar::-webkit-scrollbar { display: none; }
+}
